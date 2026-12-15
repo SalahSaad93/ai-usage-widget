@@ -2148,6 +2148,18 @@ namespace AiUsageWidget
             That(r.BeforeReset, "the limit is hit before the reset");
             That(r.Text == "limit in 2h", "the text is 'limit in 2h', got '" + r.Text + "'");
 
+            // The cutoff is inclusive, even with matching older resets and unordered input.
+            var mixed = new List<HistorySample>();
+            mixed.Add(Sample(now, 40, reset));
+            mixed.Add(Sample(now.AddMinutes(-91), 99, reset));
+            mixed.Add(null);
+            mixed.Add(Sample(now.AddMinutes(-90), 25, reset));
+            mixed.Add(Sample(now.AddMinutes(-45), 32.5, reset));
+            r = Forecast.Project(w, mixed, now);
+            That(r.RatePerHour.HasValue && Math.Abs(r.RatePerHour.Value - 10) < 1e-9,
+                "only matching samples at or after the 90 minute cutoff contribute");
+            That(mixed[0].TUtc == now && mixed.Count == 5, "projection preserves source order");
+
             // Fewer than three recent samples: fall back to the even pace (20 % at 1 h of 5 h).
             var sparse = new List<HistorySample>();
             sparse.Add(Sample(t0, 10, reset));

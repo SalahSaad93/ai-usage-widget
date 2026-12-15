@@ -222,8 +222,7 @@ namespace AiUsageWidget
                     vm.PacePercent = Forecast.PacePercent(w, nowUtc);
                     if (history != null)
                     {
-                        ForecastResult fc = Forecast.Project(w,
-                            history.Samples(sn.ProviderId, w.Key), nowUtc);
+                        ForecastResult fc = history.Project(sn.ProviderId, w, nowUtc);
                         vm.ForecastText = fc.Text;
                         vm.ForecastBeforeReset = fc.BeforeReset;
                     }

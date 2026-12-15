@@ -65,6 +65,14 @@ namespace AiUsageWidget.Core
             return new List<HistorySample>(list);   // insertion order: oldest first
         }
 
+        // Project reads the series synchronously and sorts only its own recent subset.
+        internal ForecastResult Project(string providerId, UsageWindow window, DateTime now)
+        {
+            List<HistorySample> list;
+            series.TryGetValue(KeyOf(providerId, window.Key), out list);
+            return Forecast.Project(window, list, now);
+        }
+
         public void Prune(DateTime nowUtc, int keepDays)
         {
             DateTime cutoff = nowUtc.AddDays(-keepDays);

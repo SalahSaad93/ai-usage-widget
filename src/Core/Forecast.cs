@@ -51,23 +51,25 @@ namespace AiUsageWidget.Core
 
             // Only the current window generation counts: a sample belongs when it carries
             // the same reset time, or was taken at or after the window start.
-            var current = new List<HistorySample>();
+            // History can arrive out of order. Filter before sorting, without
+            // assuming the first old sample marks the end of the recent ones.
+            DateTime cutoff = nowUtc.AddMinutes(-90);
+            var tail = new List<HistorySample>();
             if (samples != null)
                 foreach (HistorySample s in samples)
                 {
-                    if (s == null) continue;
+                    if (s == null || s.TUtc < cutoff) continue;
                     bool sameReset = w.ResetsAtUtc.HasValue && s.ResetsAtUtc.HasValue
                         && s.ResetsAtUtc.Value == w.ResetsAtUtc.Value;
                     bool inWindow = sameReset || (start.HasValue && s.TUtc >= start.Value);
-                    if (inWindow) current.Add(s);
+                    if (inWindow) tail.Add(s);
                 }
-            current.Sort(delegate(HistorySample a, HistorySample b)
+            tail.Sort(delegate(HistorySample a, HistorySample b)
             {
                 return a.TUtc.CompareTo(b.TUtc);
             });
 
             double? rate = null;
-            List<HistorySample> tail = Since(current, nowUtc.AddMinutes(-90));
             if (tail.Count >= 3
                 && (tail[tail.Count - 1].TUtc - tail[0].TUtc).TotalMinutes >= 10)
                 rate = SlopePerHour(tail);
@@ -99,14 +101,6 @@ namespace AiUsageWidget.Core
                 }
             }
             return result;
-        }
-
-        static List<HistorySample> Since(List<HistorySample> ordered, DateTime cutoff)
-        {
-            var tail = new List<HistorySample>();
-            foreach (HistorySample s in ordered)
-                if (s.TUtc >= cutoff) tail.Add(s);
-            return tail;
         }
 
         // Least-squares slope of percent over hours.

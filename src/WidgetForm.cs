@@ -149,7 +149,7 @@ namespace AiUsageWidget
             {
                 history.Record(refresh.Snapshots, UtcNow());
                 history.Prune(settings.HistoryDays);
-                history.Save();
+                history.SaveIfChanged();
             }
             catch (Exception ex)
             {

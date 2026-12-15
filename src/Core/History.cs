@@ -22,6 +22,7 @@ namespace AiUsageWidget.Core
     public sealed class History
     {
         readonly string path;
+        bool dirty;
         readonly Func<DateTime> nowUtc;
         readonly Dictionary<string, List<HistorySample>> series;
 
@@ -71,7 +72,8 @@ namespace AiUsageWidget.Core
             var empty = new List<string>();
             foreach (KeyValuePair<string, List<HistorySample>> kv in series)
             {
-                kv.Value.RemoveAll(delegate(HistorySample s) { return s.TUtc < cutoff; });
+                if (kv.Value.RemoveAll(delegate(HistorySample s) { return s.TUtc < cutoff; }) > 0)
+                    dirty = true;
                 if (kv.Value.Count == 0) empty.Add(kv.Key);
             }
             foreach (string key in empty) series.Remove(key);
@@ -80,6 +82,7 @@ namespace AiUsageWidget.Core
         public void Load()
         {
             series.Clear();
+            dirty = false;
             if (string.IsNullOrEmpty(path)) return;
             string text;
             try
@@ -128,6 +131,13 @@ namespace AiUsageWidget.Core
             }
         }
 
+        // A refresh may only repeat recent values. Retry failed writes even if
+        // the next refresh itself adds nothing.
+        internal void SaveIfChanged()
+        {
+            if (dirty) Save();
+        }
+
         public void Save()
         {
             if (string.IsNullOrEmpty(path)) return;
@@ -159,6 +169,7 @@ namespace AiUsageWidget.Core
                 File.WriteAllText(tmp, Json.Serialize(root));
                 if (File.Exists(path)) File.Replace(tmp, path, null);
                 else File.Move(tmp, path);
+                dirty = false;
             }
             catch (IOException ex)
             {
@@ -194,6 +205,7 @@ namespace AiUsageWidget.Core
             sample.UsedPercent = percent;
             sample.ResetsAtUtc = resetsAtUtc;
             list.Add(sample);
+            dirty = true;
         }
 
         static string KeyOf(string providerId, string windowKey)

@@ -78,6 +78,7 @@ namespace AiUsageWidget
             Check(lines, "settings_form_values_round_trip", SettingsFormValuesRoundTrip);
             Check(lines, "history_record_dedup", HistoryRecordDedup);
             Check(lines, "history_prune", HistoryPrune);
+            Check(lines, "history_refresh_writes", HistoryRefreshWrites);
             Check(lines, "history_round_trip_and_malformed", HistoryRoundTripAndMalformed);
             Check(lines, "history_file_size", HistoryFileSize);
             Check(lines, "pace_percent_basics", PacePercentBasics);
@@ -2025,6 +2026,33 @@ namespace AiUsageWidget
             That(history.Samples("muse", "day").Count == 1, "the old series is present");
             history.Prune(t0, 1);
             That(history.Samples("muse", "day").Count == 0, "emptied series are removed");
+        }
+
+        static void HistoryRefreshWrites()
+        {
+            string path = Path.Combine(AppPaths.DataDir, "history-refresh.json");
+            DateTime now = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+            var history = new History(path, null);
+            var ok = SnapFor("codex", "Codex");
+            ok.Windows.Add(TestWindow(WindowKind.Weekly, "week", 25, 604800, null));
+            var snapshots = new List<UsageSnapshot> { ok };
+            history.Record(snapshots, now);
+            history.SaveIfChanged();
+            File.SetLastWriteTimeUtc(path, now);
+            DateTime stamp = File.GetLastWriteTimeUtc(path);
+            history.Record(snapshots, now.AddMinutes(5));
+            history.Prune(now, 7);
+            history.SaveIfChanged();
+            That(File.GetLastWriteTimeUtc(path) == stamp, "duplicates skip the history rewrite");
+
+            history.Prune(now.AddDays(8), 7);
+            using (File.Open(path + ".tmp", FileMode.Create, FileAccess.Write, FileShare.None))
+                history.SaveIfChanged();
+            That(File.GetLastWriteTimeUtc(path) == stamp, "a blocked save leaves history intact");
+            history.SaveIfChanged();
+            var loaded = new History(path, null);
+            loaded.Load();
+            That(loaded.Samples("codex", "week").Count == 0, "retry persists pruning alone");
         }
 
         static void HistoryRoundTripAndMalformed()

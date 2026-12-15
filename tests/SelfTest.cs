@@ -2798,6 +2798,11 @@ namespace AiUsageWidget
                     (int)(row0 + painter.S(17))), w, h, 0, 0, rows);
                 That(hit.Kind == HitKind.RowTitle && hit.Row == 0 && hit.Window == -1,
                     "detailed: row 0 title, got " + hit.Kind + " row " + hit.Row);
+                codex.DisplayName = "pending refresh";
+                That(WidgetForm.TooltipFor(hit, rows).StartsWith("Codex\nPro"),
+                    "the tooltip uses the painted row until the next frame");
+                That(WidgetForm.TooltipFor(hit, new List<RowVm>()) == null,
+                    "a missing row has no tooltip");
 
                 hit = painter.HitTest(new Point((int)painter.S(30),
                     (int)(row0 + painter.S(35))), w, h, 0, 0, rows);

@@ -989,6 +989,10 @@ namespace AiUsageWidget
 
         const int TooltipDurationMs = 7000;
 
+        // Hit-test the last frame. OnPaint still rebuilds time-sensitive labels
+        // and forecasts, but moving within a frame needs no history queries.
+        List<RowVm> paintedRows = new List<RowVm>();
+
         void EnterHover(Point p)
         {
             if (!pointerOver)
@@ -997,7 +1001,7 @@ namespace AiUsageWidget
                 UpdateOpacity();
             }
             SetHover(painter.HitTest(p, ClientSize.Width, ClientSize.Height, mode, scroll,
-                BuildRowsNow()));
+                paintedRows));
         }
 
         void ExitHover()
@@ -1028,19 +1032,18 @@ namespace AiUsageWidget
         void ShowTooltip(HitInfo h)
         {
             toolTip.Hide(this);
-            string text = TooltipFor(h);
+            string text = TooltipFor(h, paintedRows);
             if (text == null) return;
             Point p = PointToClient(Cursor.Position);
             toolTip.Show(text, this, p.X + 16, p.Y + 12, TooltipDurationMs);
         }
 
-        string TooltipFor(HitInfo h)
+        internal static string TooltipFor(HitInfo h, List<RowVm> rows)
         {
             if (h.Kind == HitKind.MenuButton) return "Menu";
             if (h.Kind == HitKind.RefreshButton) return "Refresh now";
             if (h.Kind == HitKind.CloseButton) return "Hide to tray";
             if (h.Kind != HitKind.RowTitle && h.Kind != HitKind.UsageWindow) return null;
-            List<RowVm> rows = BuildRowsNow();
             if (h.Row < 0 || h.Row >= rows.Count) return null;
             RowVm row = rows[h.Row];
             if (h.Kind == HitKind.RowTitle) return RowTooltip(row);
@@ -1083,6 +1086,7 @@ namespace AiUsageWidget
             List<RowVm> rows = BuildRowsNow();
             painter.Draw(e.Graphics, ClientSize.Width, ClientSize.Height, mode, scroll, rows,
                 HeaderNote(), FooterNote(), hover);
+            paintedRows = rows;
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -1135,8 +1139,7 @@ namespace AiUsageWidget
 
         protected override void OnMouseWheel(MouseEventArgs e)
         {
-            List<RowVm> rows = BuildRowsNow();
-            float max = painter.ContentHeight(mode, rows)
+            float max = painter.ContentHeight(mode, paintedRows)
                 - (ClientSize.Height - painter.HeaderHeight - painter.FooterHeight);
             scroll -= e.Delta / 4;
             scroll = (int)Math.Max(0, Math.Min(scroll, max));
